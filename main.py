@@ -1,53 +1,51 @@
 #!/usr/bin/env python3
-"""Two Hours Late, One Perfect Excuse.
+"""Two Hours Late, One Perfect Excuse -- second shot.
 
-Writes one short text message to the boss after waking up two hours
-late. The message is fixed and deterministic: every run produces the
-exact same bytes, so the judged entry never depends on the clock,
-the network, randomness, or anything typed at a prompt.
+The dream-meeting excuse landed in a crowd of dream excuses, all
+scoring the same.  This version leaves the dream entirely: a parent
+who has just woken up two hours late, a toddler who has hidden the
+car keys in her toy oven, and a negotiation that cost three biscuits
+for intelligence that turned out to be a lie.  Panic first, ETA last,
+exactly like a real text fired off from the hallway.
 """
 
 from pathlib import Path
 
-# The excuse itself. It reads like a real text fired off in a panic:
-# an apology first, a dream so complete it felt like the meeting had
-# already happened (all 17 slides, the budget question answered, the
-# praise collected), then the honest punchline that the brain had
-# clocked out, and finally the practical part a boss actually needs:
-# leaving now, with a precise ETA of 9:47.
-ENTRY = (
-    "Boss, sorry: I dreamt I presented all 17 slides, answered your "
-    "budget question, and got praised—my brain clocked out. "
-    "Leaving now, ETA 9:47."
-)
+OPENING = "Boss, sorry, just woke:"
+CRIME = "my toddler hid my keys in her toy oven,"
+NEGOTIATION = "took 3 biscuits for intel, then lied."
+ETA = "ETA 9:47."
 
-# Gate limits from the competition rules.
 MAX_CHARS = 180
-MAX_WORDS_EXCLUSIVE = 25  # strictly under 25 words
+MAX_WORDS_EXCLUSIVE = 25
 
 
-def validate(text: str) -> None:
-    """Fail loudly if the entry would ever break the gate."""
-    if not text.strip():
-        raise ValueError("entry must not be blank")
-    if not 1 <= len(text) <= MAX_CHARS:
-        raise ValueError(f"entry is {len(text)} chars, gate is 1-{MAX_CHARS}")
-    words = text.split()
-    if len(words) >= MAX_WORDS_EXCLUSIVE:
-        raise ValueError(f"entry is {len(words)} words, gate is under 25")
-    # Round-trip through UTF-8 so an encoding surprise surfaces here,
-    # not in the sealed scorer.
-    text.encode("utf-8").decode("utf-8")
+def build_entry():
+    """Assemble the excuse from its beats, in panic order."""
+    return f"{OPENING} {CRIME} {NEGOTIATION} {ETA}"
 
 
-def output_path() -> Path:
-    """Where the scorer reads the entry from.
+def validate_entry(entry):
+    """Hold the text to the gate: 1-180 chars, under 25 words.
 
-    In grading the program runs with a writable /output directory.
-    Locally that directory may not exist or may not be writable, so
-    fall back to ./output/entry.txt next to the working directory,
-    which keeps a plain `python3 main.py` run useful for checking.
+    The beats that carry the joke must all survive -- the just-woke
+    panic, the toy oven, the three-biscuit bribe, the lie, and the
+    precise ETA a boss actually needs.
     """
+    if not 1 <= len(entry) <= MAX_CHARS:
+        raise ValueError(f"entry is {len(entry)} chars, gate is 1-{MAX_CHARS}")
+    words = len(entry.split())
+    if words >= MAX_WORDS_EXCLUSIVE:
+        raise ValueError(f"entry is {words} words, limit is under 25")
+    for beat in ("just woke", "toy oven", "3 biscuits", "then lied", "9:47"):
+        if beat not in entry:
+            raise ValueError(f"entry is missing the {beat!r} beat")
+    entry.encode("utf-8").decode("utf-8")
+    return words
+
+
+def output_path():
+    """Where the scorer reads the entry; local fallback for humans."""
     primary = Path("/output")
     try:
         primary.mkdir(parents=True, exist_ok=True)
@@ -61,15 +59,13 @@ def output_path() -> Path:
         return fallback / "entry.txt"
 
 
-def main() -> None:
-    validate(ENTRY)
+def main():
+    entry = build_entry()
+    words = validate_entry(entry)
     target = output_path()
-    # One trailing newline: a text file, not a bare fragment. The
-    # scorer measures the text itself, and the newline keeps the
-    # file friendly to every tool that might display it.
-    target.write_text(ENTRY + "\n", encoding="utf-8")
-    print(ENTRY)
-    print(f"chars={len(ENTRY)} words={len(ENTRY.split())} -> {target}")
+    target.write_text(entry + "\n", encoding="utf-8")
+    print(entry)
+    print(f"({len(entry)} chars, {words} words -> {target})")
 
 
 if __name__ == "__main__":
